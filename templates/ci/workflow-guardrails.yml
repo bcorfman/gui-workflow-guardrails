@@ -1,0 +1,55 @@
+name: Workflow Guardrails
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect workflow-affecting changes
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${{ github.event.pull_request.base.sha }}"
+          head="${{ github.event.pull_request.head.sha }}"
+          changed="$(git diff --name-only "$base...$head")"
+          echo "$changed" > changed_files.txt
+
+          # Heuristic allowlist: treat these paths as "GUI workflow-affecting".
+          # Customize per repo (React/Vue/Svelte, canvas libs, etc.).
+          if echo "$changed" | grep -E -q '(^src/|^app/|^packages/|^ui/|^frontend/|\.tsx$|\.jsx$|\.vue$|\.svelte$)'; then
+            echo "workflow_affecting=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "workflow_affecting=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Require .plans workflow artifacts when GUI changes occur
+        if: steps.detect.outputs.workflow_affecting == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=0
+          [ -f ".plans/editor-workflows-inventory.md" ] || { echo "Missing .plans/editor-workflows-inventory.md"; missing=1; }
+          [ -f ".plans/ux-checklist-workflow-simplification.md" ] || { echo "Missing .plans/ux-checklist-workflow-simplification.md"; missing=1; }
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the .plans workflow artifacts or customize the guardrails workflow."
+            exit 1
+          fi
+
+      - name: Advise adding SVG mockups for significant changes
+        if: steps.detect.outputs.workflow_affecting == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Non-blocking reminder. Teams can make this blocking by checking PR labels or file diffs.
+          if [ ! -d ".plans/mockups" ]; then
+            echo "::notice::.plans/mockups directory not found. Consider adding SVG mockups for significant workflow/style changes."
+          fi
+
