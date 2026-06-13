@@ -9,3 +9,8 @@ Suggested naming:
 
 Include an index SVG if there are multiple related mockups.
 
+Example set (workflow simplification):
+- `.plans/mockups/workflow-simplification/00-index.svg`
+- `.plans/mockups/workflow-simplification/02-assets-import-and-assignment.svg`
+- `.plans/mockups/workflow-simplification/07-grouping-single-path.svg`
+- `.plans/mockups/workflow-simplification/08-events-single-surface.svg`
